@@ -176,8 +176,8 @@ class Servo:
         Args:
             pulse_width_ms: Pulse width in milliseconds
         """
-        if not (0 <= pulse_width_ms <= self.period_ms):
-            raise ServoError(f"Pulse width must be between 0 and {self.period_ms}ms")
+        if not (0 <= pulse_width_ms < self.period_ms):
+            raise ServoError(f"Pulse width must be between 0 and {self.period_ms}ms (exclusive)")
         
         with self._lock:
             self.current_pulse_width = pulse_width_ms
@@ -190,6 +190,9 @@ class Servo:
         
         Args:
             angle: Target angle in degrees
+            
+        Raises:
+            ServoError: If angle is outside the configured valid range
         """
         if not (self.min_angle <= angle <= self.max_angle):
             raise ServoError(f"Angle must be between {self.min_angle} and {self.max_angle} degrees")
@@ -206,6 +209,9 @@ class Servo:
         
         Args:
             angle_rad: Target angle in radians
+            
+        Raises:
+            ServoError: If resulting angle is outside the configured valid range
         """
         angle_deg = angle_rad * (180.0 / math.pi)  # Convert radians to degrees
         self.set_angle(angle_deg)
