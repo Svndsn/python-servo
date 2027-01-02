@@ -56,6 +56,25 @@ class Servo:
             min_angle: Minimum servo angle in degrees (default: 0)
             max_angle: Maximum servo angle in degrees (default: 90)
         """
+        # Validate inputs
+        if pin < 0:
+            raise ServoError(f"Invalid GPIO pin number: {pin}. Pin must be a positive integer.")
+        
+        if frequency <= 0:
+            raise ServoError(f"Invalid frequency: {frequency}. Frequency must be a positive value.")
+        
+        if min_pulse_width <= 0:
+            raise ServoError(f"Invalid minimum pulse width: {min_pulse_width}. Must be a positive value.")
+        
+        if max_pulse_width <= 0:
+            raise ServoError(f"Invalid maximum pulse width: {max_pulse_width}. Must be a positive value.")
+        
+        if min_pulse_width >= max_pulse_width:
+            raise ServoError("Minimum pulse width must be less than maximum pulse width.")
+        
+        if min_angle >= max_angle:
+            raise ServoError("Minimum angle must be less than maximum angle.")
+        
         self.pin = pin
         self.chip_name = chip
         self.frequency = frequency
@@ -176,8 +195,8 @@ class Servo:
         Args:
             pulse_width_ms: Pulse width in milliseconds
         """
-        if not (0 <= pulse_width_ms <= self.period_ms):
-            raise ServoError(f"Pulse width must be between 0 and {self.period_ms}ms")
+        if not (0 <= pulse_width_ms < self.period_ms):
+            raise ServoError(f"Pulse width must be between 0 and {self.period_ms}ms (exclusive)")
         
         with self._lock:
             self.current_pulse_width = pulse_width_ms
@@ -206,9 +225,15 @@ class Servo:
         
         Args:
             angle_rad: Target angle in radians
+            
+        Raises:
+            ServoError: If resulting angle is outside the configured valid range
         """
-        angle_deg = angle_rad * (180.0 / math.pi)  # Convert radians to degrees
-        self.set_angle(angle_deg)
+        try:
+            angle_deg = angle_rad * (180.0 / math.pi)  # Convert radians to degrees
+            self.set_angle(angle_deg)
+        except Exception as e:
+            raise ServoError(f"Failed to set angle in radians: {e}")
     
     def set_position_percent(self, percent: float):
         """
@@ -236,16 +261,19 @@ class Servo:
         if not self.running:
             raise ServoError("Servo must be started before sweeping")
         
-        step_delay = duration / steps
-        angle_step = (end_angle - start_angle) / (steps - 1) if steps > 1 else 0
-        
-        for i in range(steps):
-            if steps == 1:
-                angle = end_angle
-            else:
-                angle = start_angle + (i * angle_step)
-            self.set_angle(angle)
-            time.sleep(step_delay)
+        try:
+            step_delay = duration / steps
+            angle_step = (end_angle - start_angle) / (steps - 1) if steps > 1 else 0
+            
+            for i in range(steps):
+                if steps == 1:
+                    angle = end_angle
+                else:
+                    angle = start_angle + (i * angle_step)
+                self.set_angle(angle)
+                time.sleep(step_delay)
+        except Exception as e:
+            raise ServoError(f"Failed to perform sweep: {e}")
     
     def center(self):
         """Move servo to center position."""
